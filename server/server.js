@@ -49,10 +49,22 @@ io.on('connection', (socket) => {
   });
 });
 
-// Database Connection
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => console.log('MongoDB Connected'))
-  .catch(err => console.error('MongoDB Connection Error:', err));
+// Database Connection (with auto-reconnect so a paused/restarted Atlas cluster recovers)
+const connectDB = async () => {
+  try {
+    await mongoose.connect(process.env.MONGODB_URI);
+    console.log('MongoDB Connected');
+  } catch (err) {
+    console.error('MongoDB Connection Error:', err.message);
+    console.log('Retrying in 15s...');
+    setTimeout(connectDB, 15000);
+  }
+};
+mongoose.connection.on('disconnected', () => {
+  console.warn('MongoDB disconnected — reconnecting in 15s...');
+  setTimeout(connectDB, 15000);
+});
+connectDB();
 
 // Basic Route
 app.get('/', (req, res) => {
