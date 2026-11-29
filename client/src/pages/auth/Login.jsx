@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useAppStore from '../../store/useAppStore';
-import { LogIn, Loader2, Coffee, Mail, Lock, Eye, EyeOff, Sparkles, ShieldCheck, ChefHat, Users } from 'lucide-react';
+import { LogIn, Loader2, Coffee, Mail, Lock, Eye, EyeOff, Sparkles, ShieldCheck, ChefHat, Users, Clock } from 'lucide-react';
 
 const roleMeta = {
   customer: { icon: Users, label: 'Customer' },
@@ -16,6 +16,7 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [isPending, setIsPending] = useState(false);
   const login = useAppStore(state => state.login);
   const navigate = useNavigate();
 
@@ -23,18 +24,25 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setIsPending(false);
     try {
       const res = await login(email, password);
       const userRole = res.user.role;
       if (userRole === 'customer') {
         setTimeout(() => navigate('/customer/order-type'), 400);
-      } else if (userRole === 'admin') {
+      } else if (userRole === 'admin' || userRole === 'master_admin') {
         setTimeout(() => navigate('/backend'), 400);
       } else {
         setTimeout(() => navigate('/pos/floor'), 400);
       }
     } catch (err) {
-      setError(err.message || 'Login failed');
+      // Handle pending admin accounts with a distinct styled message
+      if (err.pending) {
+        setIsPending(true);
+        setError(err.message);
+      } else {
+        setError(err.message || 'Login failed');
+      }
       setLoading(false);
     }
   };
@@ -117,8 +125,16 @@ const Login = () => {
                </div>
 
                {error && (
-                 <div className="flex items-center space-x-3 bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-2xl mb-6 text-sm font-medium animate-slide-up">
-                   <div className="w-1.5 h-full min-h-[2px] bg-red-400 rounded-full"></div>
+                 <div className={`flex items-center space-x-3 p-4 rounded-2xl mb-6 text-sm font-medium animate-slide-up ${
+                   isPending
+                     ? 'bg-amber-500/10 border border-amber-500/20 text-amber-400'
+                     : 'bg-red-500/10 border border-red-500/20 text-red-400'
+                 }`}>
+                   {isPending ? (
+                     <Clock className="w-5 h-5 flex-shrink-0 text-amber-400" />
+                   ) : (
+                     <div className="w-1.5 h-full min-h-[2px] bg-red-400 rounded-full"></div>
+                   )}
                    <p>{error}</p>
                  </div>
                )}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import { 
   BarChart3, 
@@ -11,7 +11,8 @@ import {
   LogOut,
   Menu,
   X,
-  ClipboardList
+  ClipboardList,
+  ShieldAlert
 } from 'lucide-react';
 import useAppStore from '../../store/useAppStore';
 
@@ -23,12 +24,24 @@ import Sessions from './Sessions';
 import Reports from './Reports';
 import BackendHome from './BackendHome';
 import Inventory from './Inventory';
+import AdminRequests from './AdminRequests';
 
 const Dashboard = () => {
   const location = useLocation();
   const logout = useAppStore(state => state.logout);
   const user = useAppStore(state => state.user);
+  const adminRequests = useAppStore(state => state.adminRequests);
+  const fetchAdminRequests = useAppStore(state => state.fetchAdminRequests);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const isMasterAdmin = user?.role === 'master_admin';
+
+  // Fetch pending admin count on mount for the badge (master_admin only)
+  useEffect(() => {
+    if (isMasterAdmin) {
+      fetchAdminRequests();
+    }
+  }, [isMasterAdmin]);
 
   const navItems = [
     { name: 'Overview', path: '/backend', icon: LayoutDashboard },
@@ -38,6 +51,8 @@ const Dashboard = () => {
     { name: 'Tables', path: '/backend/tables', icon: TableIcon },
     { name: 'Sessions', path: '/backend/sessions', icon: History },
     { name: 'Reports', path: '/backend/reports', icon: BarChart3 },
+    // Master Admin only
+    ...(isMasterAdmin ? [{ name: 'Admin Requests', path: '/backend/admin-requests', icon: ShieldAlert, badge: adminRequests.length }] : []),
   ];
 
   const renderNavContent = () => (
@@ -69,7 +84,13 @@ const Dashboard = () => {
               }`}
             >
               <item.icon className="w-5 h-5" />
-              <span className="font-medium">{item.name}</span>
+              <span className="font-medium flex-1">{item.name}</span>
+              {/* Badge for pending admin requests */}
+              {item.badge > 0 && (
+                <span className="bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center animate-pulse">
+                  {item.badge}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -82,7 +103,7 @@ const Dashboard = () => {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold text-white truncate">{user?.name}</p>
-            <p className="text-[10px] text-slate-400 truncate uppercase tracking-widest">{user?.role}</p>
+            <p className="text-[10px] text-slate-400 truncate uppercase tracking-widest">{user?.role === 'master_admin' ? 'Master Admin' : user?.role}</p>
           </div>
         </div>
         <button 
@@ -153,6 +174,9 @@ const Dashboard = () => {
             <Route path="tables" element={<Tables />} />
             <Route path="sessions" element={<Sessions />} />
             <Route path="reports" element={<Reports />} />
+            {isMasterAdmin && (
+              <Route path="admin-requests" element={<AdminRequests />} />
+            )}
           </Routes>
         </div>
       </main>

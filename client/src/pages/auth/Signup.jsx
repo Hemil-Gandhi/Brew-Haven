@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useAppStore from '../../store/useAppStore';
-import { UserPlus, Loader2, Coffee, Mail, Lock, User, Eye, EyeOff, Sparkles, ShieldCheck, ChefHat, Users } from 'lucide-react';
+import { UserPlus, Loader2, Coffee, Mail, Lock, User, Eye, EyeOff, Sparkles, ShieldCheck, ChefHat, Users, CheckCircle, Clock } from 'lucide-react';
 
 const roleMeta = {
   customer: { icon: Users, label: 'Customer' },
@@ -17,6 +17,7 @@ const Signup = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pendingMessage, setPendingMessage] = useState('');
   const signup = useAppStore(state => state.signup);
   const navigate = useNavigate();
 
@@ -24,8 +25,15 @@ const Signup = () => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setPendingMessage('');
     try {
-      await signup(name, email, password, role);
+      const result = await signup(name, email, password, role);
+      // Admin signups return { pending: true, message }
+      if (result.pending) {
+        setPendingMessage(result.message);
+        setLoading(false);
+        return;
+      }
       if (role === 'customer') {
         setTimeout(() => navigate('/customer/order-type'), 400);
       } else if (role === 'admin') {
@@ -38,6 +46,50 @@ const Signup = () => {
       setLoading(false);
     }
   };
+
+  // If admin signup was submitted and is pending, show confirmation screen
+  if (pendingMessage) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-secondary-dark font-sans selection:bg-primary/30 relative overflow-hidden p-6">
+        {/* Ambient blobs */}
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute top-[8%] left-[12%] w-[420px] h-[420px] bg-primary/15 rounded-full blur-[130px] animate-float-blob"></div>
+          <div className="absolute bottom-[5%] right-[18%] w-[380px] h-[380px] bg-accent/10 rounded-full blur-[130px] animate-float-blob-delay"></div>
+        </div>
+
+        <div className="w-full max-w-md relative z-10 animate-fade-in-up">
+          <div className="bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-[2rem] p-8 sm:p-10 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.8)] text-center">
+            {/* Animated checkmark */}
+            <div className="w-20 h-20 bg-gradient-to-br from-amber-400 to-primary rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-[0_0_60px_-10px_rgba(200,155,94,0.5)] animate-pulse-subtle">
+              <Clock className="w-10 h-10 text-secondary-dark" />
+            </div>
+            
+            <p className="text-[10px] font-black uppercase tracking-[0.35em] text-amber-400 mb-2">Request Submitted</p>
+            <h1 className="text-2xl sm:text-3xl font-black text-white mb-4 tracking-tight font-display">
+              Awaiting Approval
+            </h1>
+            <p className="text-slate-400 font-medium leading-relaxed mb-8">
+              {pendingMessage}
+            </p>
+
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 mb-8">
+              <div className="flex items-center justify-center space-x-3 text-sm text-slate-300">
+                <CheckCircle className="w-4 h-4 text-emerald-400" />
+                <span>Account created for <strong className="text-white">{email}</strong></span>
+              </div>
+            </div>
+
+            <Link
+              to="/login"
+              className="btn-shine w-full py-4 bg-gradient-to-r from-primary to-primary-dark text-white rounded-2xl font-bold text-lg shadow-[0_0_40px_-10px_rgba(180,143,96,0.5)] hover:brightness-110 transition-all flex items-center justify-center space-x-3 active:scale-[0.98]"
+            >
+              <span>Back to Login</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-secondary-dark font-sans selection:bg-primary/30 flex-row-reverse relative overflow-hidden">
@@ -65,7 +117,7 @@ const Signup = () => {
               <span className="text-xl font-bold tracking-widest text-white uppercase origin-right font-display">
                  Brew Haven
               </span>
-              <p className="text-[10px] tracking-[0.3em] uppercase text-primary-light font-bold mt-0.5">Premium Café & Restaurant</p>
+              <p className="text-[10px] tracking-[0.3em] uppercase text-primary-light font-bold mt-0.5">Premium Café &amp; Restaurant</p>
            </div>
            <div className="w-14 h-14 rounded-2xl shadow-xl shadow-primary/30 bg-white/10 backdrop-blur-md border border-white/15 p-1.5 flex items-center justify-center">
               <Coffee className="w-8 h-8 text-primary-light" />
@@ -127,6 +179,14 @@ const Signup = () => {
                    })}
                  </div>
 
+                 {/* Admin role notice */}
+                 {role === 'admin' && (
+                   <div className="flex items-center space-x-3 bg-amber-500/10 border border-amber-500/20 text-amber-400 p-3 rounded-2xl text-xs font-medium animate-slide-up">
+                     <Clock className="w-4 h-4 flex-shrink-0" />
+                     <p>Admin accounts require Master Admin approval before you can log in.</p>
+                   </div>
+                 )}
+
                  <div>
                    <label className="block text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-2">Full Name</label>
                    <div className="relative">
@@ -186,7 +246,7 @@ const Signup = () => {
                       <Loader2 className="w-6 h-6 animate-spin text-white" />
                    ) : (
                       <>
-                        <span>Submit Registration</span>
+                        <span>{role === 'admin' ? 'Submit Admin Request' : 'Submit Registration'}</span>
                         <UserPlus className="w-5 h-5 opacity-80" />
                       </>
                    )}

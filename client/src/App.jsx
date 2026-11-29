@@ -19,7 +19,8 @@ import BillPage from './pages/bill/BillPage';
 const AdminRoute = ({ children }) => {
   const { token, user } = useAppStore();
   if (!token) return <Navigate to="/login" />;
-  if (user?.role !== 'admin') return <Navigate to="/" />;
+  // Allow both admin and master_admin
+  if (user?.role !== 'admin' && user?.role !== 'master_admin') return <Navigate to="/" />;
   return children;
 };
 
@@ -40,7 +41,7 @@ const IndexRoute = () => {
   const user = useAppStore(state => state.user);
   if (!user) return <Navigate to="/login" />;
   if (user.role === 'customer') return <Navigate to="/customer/order-type" />;
-  if (user.role === 'admin') return <Navigate to="/backend" />;
+  if (user.role === 'admin' || user.role === 'master_admin') return <Navigate to="/backend" />;
   return <Navigate to="/pos/floor" />;
 };
 

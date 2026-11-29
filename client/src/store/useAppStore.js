@@ -6,7 +6,7 @@ const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const API_URL = `${BASE_URL}/api`;
 const socket = io(BASE_URL);
 
-const useAppStore = create((set) => ({
+const useAppStore = create((set, get) => ({
   user: JSON.parse(localStorage.getItem('user')) || null,
   token: localStorage.getItem('token') || null,
   products: [],
@@ -19,6 +19,7 @@ const useAppStore = create((set) => ({
   inventory: [],
   stockMovements: [],
   inventorySummary: null,
+  adminRequests: [],
 
   // Auth Actions
   login: async (email, password) => {
@@ -35,6 +36,10 @@ const useAppStore = create((set) => ({
   signup: async (name, email, password, role) => {
     try {
       const { data } = await axios.post(`${API_URL}/auth/signup`, { name, email, password, role });
+      // Admin signups return { pending: true, message } — don't set user/token
+      if (data.pending) {
+        return data;
+      }
       set({ user: data.user, token: data.token });
       localStorage.setItem('user', JSON.stringify(data.user));
       localStorage.setItem('token', data.token);
@@ -47,6 +52,31 @@ const useAppStore = create((set) => ({
     set({ user: null, token: null });
     localStorage.removeItem('user');
     localStorage.removeItem('token');
+  },
+
+  // Admin Request Actions (Master Admin only)
+  fetchAdminRequests: async () => {
+    const token = get().token;
+    const { data } = await axios.get(`${API_URL}/auth/admin-requests`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    set({ adminRequests: data });
+    return data;
+  },
+  approveAdmin: async (id) => {
+    const token = get().token;
+    const { data } = await axios.put(`${API_URL}/auth/admin-requests/${id}/approve`, {}, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    set(state => ({ adminRequests: state.adminRequests.filter(r => r._id !== id) }));
+    return data;
+  },
+  declineAdmin: async (id) => {
+    const token = get().token;
+    await axios.delete(`${API_URL}/auth/admin-requests/${id}/decline`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    set(state => ({ adminRequests: state.adminRequests.filter(r => r._id !== id) }));
   },
 
   // Product Actions

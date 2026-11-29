@@ -5,7 +5,18 @@ const UserSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
-  role: { type: String, enum: ['admin', 'staff', 'customer'], default: 'customer' },
+  role: {
+    type: String,
+    enum: ['master_admin', 'admin', 'staff', 'customer'],
+    default: 'customer'
+  },
+  // 'pending' = awaiting Master Admin approval (admin signups only)
+  // 'active'  = fully approved, can log in
+  status: {
+    type: String,
+    enum: ['active', 'pending'],
+    default: 'active'
+  },
 }, { timestamps: true });
 
 UserSchema.pre('save', async function(next) {
