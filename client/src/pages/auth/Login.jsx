@@ -39,12 +39,11 @@ const Login = () => {
     }
   };
 
-  // Seed user auto-fill handler for demo ease
+  // Demo auto-fill for Customer & Staff only (admin credentials are not shared publicly)
   const fillDemo = () => {
+    if (roleMode === 'admin') return; // No demo for admin
     if (roleMode === 'customer') setEmail('customer@cafe.com');
-    else if (roleMode === 'admin') setEmail('admin@cafe.com');
     else setEmail('staff@cafe.com');
-
     setPassword('password');
   };
 
@@ -135,11 +134,12 @@ const Login = () => {
                          key={r}
                          type="button"
                          onClick={() => {
-                             setRoleMode(r);
-                             if(email.includes('@cafe.com') || email === '') {
-                                setEmail(`${r}@cafe.com`);
-                                setPassword('password');
-                             }
+                           setRoleMode(r);
+                           // Auto-fill demo credentials only for non-admin roles
+                           if (r !== 'admin' && (email.includes('@cafe.com') || email === '')) {
+                             setEmail(`${r}@cafe.com`);
+                             setPassword('password');
+                           }
                          }}
                          className={`flex-1 py-2.5 text-[11px] font-bold uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-1.5 ${
                            roleMode === r ? 'bg-primary text-white shadow-lg shadow-primary/25 scale-[1.02]' : 'text-slate-500 hover:text-slate-300'
@@ -208,13 +208,15 @@ const Login = () => {
                </form>
 
                <div className="mt-8 flex flex-col items-center space-y-4">
-                  <button onClick={fillDemo} className="text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors border border-slate-700 rounded-full px-5 py-2.5 hover:bg-slate-800 hover:border-primary/40">
-                     Use Demo Account
-                  </button>
-                  <p className="text-slate-400 font-medium">
-                    Don't have an account?{' '}
-                    <Link to="/signup" className="text-primary hover:text-primary-light font-bold transition-colors">Apply here</Link>
-                  </p>
+                   {roleMode !== 'admin' && (
+                     <button onClick={fillDemo} className="text-xs font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors border border-slate-700 rounded-full px-5 py-2.5 hover:bg-slate-800 hover:border-primary/40">
+                       Use Demo Account
+                     </button>
+                   )}
+                   <p className="text-slate-400 font-medium">
+                     Don't have an account?{' '}
+                     <Link to="/signup" className="text-primary hover:text-primary-light font-bold transition-colors">Apply here</Link>
+                   </p>
                </div>
             </div>
          </div>
