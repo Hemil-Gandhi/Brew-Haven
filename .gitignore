@@ -6,3 +6,5 @@ build/
 Thumbs.db
 server/.env
 client/.env*
+
+.vercel

@@ -179,10 +179,10 @@ const Dashboard = () => {
             <Route path="sessions" element={<Sessions />} />
             <Route path="reports" element={<Reports />} />
             {isMasterAdmin && (
-                <>
-                  <Route path="admin-requests" element={<AdminRequests />} />
-                  <Route path="all-users" element={<AllUsers />} />
-                </>
+              <>
+                <Route path="admin-requests" element={<AdminRequests />} />
+                <Route path="all-users" element={<AllUsers />} />
+              </>
             )}
           </Routes>
         </div>
