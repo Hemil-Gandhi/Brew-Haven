@@ -71,6 +71,18 @@ app.get('/', (req, res) => {
   res.send('Brew Haven API Running');
 });
 
+// Global error handler – catches any errors forwarded by asyncHandler
+app.use((err, req, res, _next) => {
+  console.error('❌ Unhandled error:', err);
+  const status = err.status || 500;
+  const message = err.message || 'Server error';
+  const response = { message };
+  if (process.env.NODE_ENV === 'development') {
+    response.error = err;
+  }
+  res.status(status).json(response);
+});
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

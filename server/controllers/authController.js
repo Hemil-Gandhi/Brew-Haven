@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 
 exports.signup = async (req, res) => {
   try {
@@ -72,30 +73,68 @@ exports.getPendingAdmins = async (req, res) => {
 // Approve a pending admin (Master Admin only)
 exports.approveAdmin = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id);
-    if (!user) return res.status(404).json({ message: 'User not found' });
+    // Validate ObjectId format first
+    const { id } = req.params;
+    const mongoose = require('mongoose');
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid admin ID format' });
+    }
+    console.log('Approve admin request for ID:', id);
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
     if (user.role !== 'admin' || user.status !== 'pending') {
       return res.status(400).json({ message: 'This user is not a pending admin' });
     }
     user.status = 'active';
     await user.save();
-    res.json({ message: 'Admin approved successfully', user: { id: user._id, name: user.name, email: user.email, role: user.role, status: user.status } });
+    console.log('Admin approved:', user._id);
+    res.json({
+      message: 'Admin approved successfully',
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status
+      }
+    });
   } catch (error) {
+    console.error('Approve admin error:', error);
+    // Return generic server error but include error message for debugging
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
 
+// Get all admin users (Master Admin only)
+exports.getAllAdmins = async (req, res) => {
+  try {
+    const admins = await User.find({ role: 'admin' })
+      .select('-password')
+      .sort({ createdAt: -1 });
+    res.json(admins);
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
 // Decline (delete) a pending admin request (Master Admin only)
 exports.declineAdmin = async (req, res) => {
   try {
+    console.log('Decline admin request for ID:', req.params.id);
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
     if (user.role !== 'admin' || user.status !== 'pending') {
       return res.status(400).json({ message: 'This user is not a pending admin' });
     }
     await User.findByIdAndDelete(req.params.id);
+    console.log('Admin request declined and deleted:', req.params.id);
     res.json({ message: 'Admin request declined and account deleted' });
   } catch (error) {
+    if (error.name === 'CastError') {
+      return res.status(400).json({ message: 'Invalid admin ID format' });
+    }
+    console.error('Decline admin error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };

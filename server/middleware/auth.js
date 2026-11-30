@@ -17,7 +17,9 @@ const protect = async (req, res, next) => {
     req.user = user;
     next();
   } catch (err) {
-    return res.status(401).json({ message: 'Token is not valid' });
+    // Provide detailed error for debugging
+    const msg = err.name === 'TokenExpiredError' ? 'Token expired' : err.message || 'Token is not valid';
+    return res.status(401).json({ message: msg });
   }
 };
 
