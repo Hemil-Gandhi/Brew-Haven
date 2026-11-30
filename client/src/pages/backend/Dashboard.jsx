@@ -22,6 +22,7 @@ import Floors from './Floors';
 import Tables from './Tables';
 import Sessions from './Sessions';
 import Reports from './Reports';
+import Inventory from './Inventory';
 import BackendHome from './BackendHome';
 import AllUsers from './AllUsers';
 import AdminRequests from './AdminRequests';
