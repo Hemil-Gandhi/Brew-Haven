@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { signup, login, getPendingAdmins, approveAdmin, declineAdmin, getAllAdmins } = require('../controllers/authController');
+const { signup, login, getPendingAdmins, approveAdmin, declineAdmin, getAllAdmins, getAllUsers } = require('../controllers/authController');
 const { protect, requireMasterAdmin } = require('../middleware/auth');
 const { asyncHandler } = require('../utils/asyncHandler');
 
@@ -27,5 +27,13 @@ router.delete(
   asyncHandler(declineAdmin)
 );
 
+
+// Master Admin can view all users (customers, staff, admins)
+router.get(
+  '/users',
+  protect,
+  requireMasterAdmin,
+  asyncHandler(getAllUsers)
+);
 
 module.exports = router;

@@ -12,7 +12,7 @@ import {
   Menu,
   X,
   ClipboardList,
-  ShieldAlert
+  ShieldAlert, Users
 } from 'lucide-react';
 import useAppStore from '../../store/useAppStore';
 
@@ -23,7 +23,7 @@ import Tables from './Tables';
 import Sessions from './Sessions';
 import Reports from './Reports';
 import BackendHome from './BackendHome';
-import Inventory from './Inventory';
+import AllUsers from './AllUsers';
 import AdminRequests from './AdminRequests';
 
 const Dashboard = () => {
@@ -52,7 +52,10 @@ const Dashboard = () => {
     { name: 'Sessions', path: '/backend/sessions', icon: History },
     { name: 'Reports', path: '/backend/reports', icon: BarChart3 },
     // Master Admin only
-    ...(isMasterAdmin ? [{ name: 'Admin Requests', path: '/backend/admin-requests', icon: ShieldAlert, badge: adminRequests.length }] : []),
+    ...(isMasterAdmin ? [
+        { name: 'Admin Requests', path: '/backend/admin-requests', icon: ShieldAlert, badge: adminRequests.length },
+        { name: 'All Users', path: '/backend/all-users', icon: Users }
+      ] : []),
   ];
 
   const renderNavContent = () => (
@@ -175,7 +178,10 @@ const Dashboard = () => {
             <Route path="sessions" element={<Sessions />} />
             <Route path="reports" element={<Reports />} />
             {isMasterAdmin && (
-              <Route path="admin-requests" element={<AdminRequests />} />
+                <>
+                  <Route path="admin-requests" element={<AdminRequests />} />
+                  <Route path="all-users" element={<AllUsers />} />
+                </>
             )}
           </Routes>
         </div>

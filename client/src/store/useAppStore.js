@@ -20,6 +20,7 @@ const useAppStore = create((set, get) => ({
   stockMovements: [],
   inventorySummary: null,
   adminRequests: [],
+  allUsers: [],
 
   // Auth Actions
   login: async (email, password) => {
@@ -61,6 +62,16 @@ const useAppStore = create((set, get) => ({
       headers: { Authorization: `Bearer ${token}` }
     });
     set({ adminRequests: data });
+    return data;
+  },
+
+  // Fetch all users (Master Admin only)
+  fetchAllUsers: async () => {
+    const token = get().token;
+    const { data } = await axios.get(`${API_URL}/auth/users`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    set({ allUsers: data });
     return data;
   },
   approveAdmin: async (id) => {
