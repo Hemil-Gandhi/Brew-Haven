@@ -32,7 +32,7 @@ const BillPage = () => {
 
   const handleBack = () => {
     if (!user) navigate('/');
-    else if (user.role === 'admin' || user.role === 'staff') navigate('/backend');
+    else if (user.role === 'admin' || user.role === 'master_admin' || user.role === 'staff') navigate('/backend');
     else navigate('/customer/order-type');
   };
 

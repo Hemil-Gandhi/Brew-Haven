@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAppStore, { socket } from '../../store/useAppStore';
 import { 
@@ -13,8 +13,37 @@ import {
   Bell,
   LogOut,
   Timer,
-  AlertCircle
+  AlertCircle,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
+
+const playOrderChime = () => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [880, 1174.66]; // A5 -> D6 café bell chime
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.14);
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + i * 0.14 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.14);
+      osc.stop(ctx.currentTime + i * 0.14 + 0.44);
+    });
+    setTimeout(() => {
+      if (ctx.state !== 'closed') ctx.close().catch(() => {});
+    }, 1000);
+  } catch {
+    // Ignore audio errors if browser blocks autoplay before user interaction
+  }
+};
 
 const KitchenDisplay = () => {
   const navigate = useNavigate();
@@ -22,6 +51,14 @@ const KitchenDisplay = () => {
   const [kitchenOrders, setKitchenOrders] = useState([]);
   const [filterType, setFilterType] = useState('All');
   const [now, setNow] = useState(new Date());
+  const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('kitchenSound') !== 'false');
+  const [newOrderAlert, setNewOrderAlert] = useState(null);
+  const soundEnabledRef = useRef(soundEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+    localStorage.setItem('kitchenSound', String(soundEnabled));
+  }, [soundEnabled]);
 
   // Live timer for elapsed time
   useEffect(() => {
@@ -35,7 +72,14 @@ const KitchenDisplay = () => {
     fetchOrders();
     
     socket.on('order_received', (order) => {
-      setKitchenOrders(prev => [order, ...prev]);
+      setKitchenOrders(prev => {
+        if (prev.some(o => o._id === order._id)) return prev;
+        return [order, ...prev];
+      });
+      if (soundEnabledRef.current) {
+        playOrderChime();
+      }
+      setNewOrderAlert(order);
     });
 
     socket.on('order_status_updated', (data) => {
@@ -47,6 +91,20 @@ const KitchenDisplay = () => {
       socket.off('order_status_updated');
     };
   }, [fetchOrders]);
+
+  useEffect(() => {
+    if (!newOrderAlert) return undefined;
+    const timer = setTimeout(() => setNewOrderAlert(null), 5000);
+    return () => clearTimeout(timer);
+  }, [newOrderAlert]);
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    if (next) {
+      playOrderChime();
+    }
+  };
 
   useEffect(() => {
     // Keep open + completed orders so they stay visible until the board clears
@@ -134,17 +192,48 @@ const KitchenDisplay = () => {
              </div>
           </div>
 
-          <div className="flex items-center space-x-2 sm:space-x-4">
-             <div className="hidden sm:flex flex-col items-end mr-2 sm:mr-4">
+          <div className="flex items-center space-x-2 sm:space-x-3">
+             <div className="hidden sm:flex flex-col items-end mr-1 sm:mr-3">
                <span className="text-xs sm:text-sm font-bold text-slate-300">{now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</span>
                <span className="text-[10px] sm:text-xs text-slate-500 font-black tracking-widest">{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
              </div>
+             <button
+               onClick={toggleSound}
+               className={`flex items-center space-x-1.5 p-2 sm:px-3.5 sm:py-2.5 rounded-xl transition-all border text-xs sm:text-sm font-bold ${
+                 soundEnabled
+                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                   : 'bg-slate-700/80 border-slate-600 text-slate-400 hover:text-white'
+               }`}
+               title={soundEnabled ? 'Mute new order alerts' : 'Enable new order chime'}
+             >
+               {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+               <span className="hidden sm:inline">{soundEnabled ? 'Sound On' : 'Muted'}</span>
+             </button>
              <button onClick={handleLogout} className="flex items-center space-x-2 p-2 sm:px-4 sm:py-2.5 bg-slate-700 hover:bg-slate-600 rounded-xl transition-all border border-slate-600 text-sm font-bold text-white">
                 <LogOut className="w-4 h-4" />
                 <span className="hidden sm:inline">Sign Out</span>
              </button>
           </div>
         </div>
+
+        {/* New Order Toast Notification */}
+        {newOrderAlert && (
+          <div className="mt-2 sm:mt-3 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs sm:text-sm font-bold animate-slide-up">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 text-emerald-300 animate-bounce" />
+              <span>
+                New {newOrderAlert.type || 'Order'} #{newOrderAlert.orderNumber}
+                {newOrderAlert.tableId?.number ? ` • Table ${newOrderAlert.tableId.number}` : ''}
+              </span>
+            </div>
+            <button
+              onClick={() => setNewOrderAlert(null)}
+              className="text-emerald-200/80 hover:text-white text-xs underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Filter Toggle Group - scrollable on mobile */}
         <div className="flex items-center bg-slate-900/50 p-1 rounded-xl border border-slate-700 overflow-x-auto no-scrollbar">

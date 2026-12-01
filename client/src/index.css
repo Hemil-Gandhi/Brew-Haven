@@ -308,3 +308,32 @@ h1, h2, h3, h4, h5 {
     background: #fff !important;
   }
 }
+
+
+/* ===== TABLE QR TENT CARD PRINT STYLES ===== */
+@media print {
+  body.print-qr-mode * {
+    visibility: hidden !important;
+  }
+  body.print-qr-mode .qr-print-sheet,
+  body.print-qr-mode .qr-print-sheet * {
+    visibility: visible !important;
+  }
+  body.print-qr-mode .qr-print-sheet {
+    position: static !important;
+    display: block !important;
+    background: #fff !important;
+    padding: 8mm !important;
+    margin: 0 auto !important;
+    overflow: visible !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  body.print-qr-mode .qr-print-hide {
+    display: none !important;
+  }
+  body.print-qr-mode {
+    background: #fff !important;
+  }
+}

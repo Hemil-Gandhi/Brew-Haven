@@ -1,11 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAppStore from '../../store/useAppStore';
-import { Layers, Coffee, Clock, LogOut, ChefHat, Settings } from 'lucide-react';
+import { Layers, Coffee, Clock, LogOut, ChefHat, Settings, AlertTriangle, ArrowRight } from 'lucide-react';
 
 const FloorView = () => {
   const { floors, tables, fetchFloors, fetchTables, activeSession, fetchActiveSession, user, logout } = useAppStore();
   const navigate = useNavigate();
+  const [sessionHighlight, setSessionHighlight] = useState(false);
+  const isAdmin = user?.role === 'admin' || user?.role === 'master_admin';
 
   useEffect(() => {
     fetchFloors();
@@ -15,7 +17,8 @@ const FloorView = () => {
 
   const handleTableClick = (table) => {
     if (!activeSession) {
-      alert('Please open a POS session in the backend first.');
+      setSessionHighlight(true);
+      setTimeout(() => setSessionHighlight(false), 2500);
       return;
     }
     navigate(`/pos/order/${table._id}`);
@@ -85,6 +88,41 @@ const FloorView = () => {
       {/* Floor Selector */}
       <div className="p-4 sm:p-6 lg:p-8 flex-1 relative">
         <div className="absolute top-10 right-0 w-[420px] h-[420px] bg-primary/10 rounded-full blur-[120px] pointer-events-none -z-10"></div>
+
+        {!activeSession && (
+          <div
+            className={`mb-6 p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all relative z-10 ${
+              sessionHighlight
+                ? 'bg-amber-100 border-amber-400 shadow-lg ring-2 ring-amber-400/50 scale-[1.01]'
+                : 'bg-amber-50 border-amber-200 shadow-sm'
+            }`}
+          >
+            <div className="flex items-start sm:items-center space-x-3.5">
+              <div className="w-10 h-10 bg-amber-500 text-white rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-amber-950 text-sm sm:text-base">
+                  Active POS Session Required
+                </h3>
+                <p className="text-xs sm:text-sm text-amber-800">
+                  {isAdmin
+                    ? 'Open a POS shift session before taking orders on any table.'
+                    : 'No POS session is currently open. Ask an Admin to open a session in Backend → Sessions.'}
+                </p>
+              </div>
+            </div>
+            {isAdmin && (
+              <button
+                onClick={() => navigate('/backend/sessions')}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm flex-shrink-0 active:scale-95"
+              >
+                <span>Open Session</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
         {floors.map((floor) => (
           <div key={floor._id} className="mb-8 sm:mb-12 animate-slide-up relative z-10">
             <h2 className="text-xl sm:text-2xl font-black text-slate-800 mb-4 sm:mb-6 flex items-center space-x-3 font-display">
@@ -141,7 +179,7 @@ const FloorView = () => {
           <div className="h-full flex flex-col items-center justify-center text-slate-400">
              <Layers className="w-16 h-16 mb-4 opacity-10" />
              <p className="text-xl font-medium">No floors or tables configured.</p>
-             {user?.role === 'admin' && (
+             {isAdmin && (
                <button onClick={() => navigate('/backend/floors')} className="mt-4 text-primary font-bold hover:underline">
                   Go to Configuration
                </button>

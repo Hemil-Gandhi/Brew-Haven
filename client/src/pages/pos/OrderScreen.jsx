@@ -13,7 +13,8 @@ import {
   ShoppingCart,
   UtensilsCrossed,
   Layers,
-  ChevronRight
+  ChevronRight,
+  AlertTriangle
 } from 'lucide-react';
 
 const OrderScreen = () => {
@@ -29,7 +30,9 @@ const OrderScreen = () => {
     removeFromCart, 
     updateCartQty,
     createOrder,
-    activeSession
+    activeSession,
+    fetchActiveSession,
+    user
   } = useAppStore();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -39,7 +42,8 @@ const OrderScreen = () => {
   useEffect(() => {
     fetchProducts();
     fetchTables();
-  }, [fetchProducts, fetchTables]);
+    fetchActiveSession();
+  }, [fetchProducts, fetchTables, fetchActiveSession]);
 
   const table = tables.find(t => t._id === tableId);
   const categories = ['All', ...new Set(products.map(p => p.category))];
@@ -170,6 +174,23 @@ const OrderScreen = () => {
             </button>
           ))}
         </div>
+
+        {!activeSession && (
+          <div className="mx-3 sm:mx-4 lg:mx-6 mt-3 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-3 text-xs sm:text-sm text-amber-900">
+            <div className="flex items-center gap-2 font-medium">
+              <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+              <span>No active POS session open. Orders should be placed during an active shift session.</span>
+            </div>
+            {(user?.role === 'admin' || user?.role === 'master_admin') && (
+              <button
+                onClick={() => navigate('/backend/sessions')}
+                className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold whitespace-nowrap"
+              >
+                Open Session
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Product Grid */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 lg:gap-4">
