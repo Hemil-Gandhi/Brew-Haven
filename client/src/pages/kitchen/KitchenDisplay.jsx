@@ -4,8 +4,6 @@ import useAppStore, { socket } from '../../store/useAppStore';
 import { 
   CheckCircle2, 
   Clock, 
-  ChefHat, 
-  Utensils, 
   Check, 
   ArrowRight,
   ArrowLeft,
@@ -17,6 +15,19 @@ import {
   Volume2,
   VolumeX
 } from 'lucide-react';
+
+const DISMISSED_ORDERS_KEY = 'kitchenDismissedOrders';
+const DISMISSED_ITEMS_KEY = 'kitchenDismissedItems';
+
+const readStoredSet = (key) => {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
 
 const playOrderChime = () => {
   try {
@@ -53,12 +64,22 @@ const KitchenDisplay = () => {
   const [now, setNow] = useState(new Date());
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('kitchenSound') !== 'false');
   const [newOrderAlert, setNewOrderAlert] = useState(null);
+  const [dismissedOrderIds, setDismissedOrderIds] = useState(() => readStoredSet(DISMISSED_ORDERS_KEY));
+  const [dismissedItemKeys, setDismissedItemKeys] = useState(() => readStoredSet(DISMISSED_ITEMS_KEY));
   const soundEnabledRef = useRef(soundEnabled);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
     localStorage.setItem('kitchenSound', String(soundEnabled));
   }, [soundEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem(DISMISSED_ORDERS_KEY, JSON.stringify(dismissedOrderIds));
+  }, [dismissedOrderIds]);
+
+  useEffect(() => {
+    localStorage.setItem(DISMISSED_ITEMS_KEY, JSON.stringify(dismissedItemKeys));
+  }, [dismissedItemKeys]);
 
   // Live timer for elapsed time
   useEffect(() => {
@@ -107,7 +128,7 @@ const KitchenDisplay = () => {
   };
 
   useEffect(() => {
-    // Keep open + completed orders so they stay visible until the board clears
+    // Keep open + completed orders until explicitly dismissed via Done
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setKitchenOrders(orders.filter(o => o.status === 'Open' || o.status === 'Completed'));
   }, [orders]);
@@ -117,46 +138,107 @@ const KitchenDisplay = () => {
     navigate('/login');
   };
 
-  const moveOrderStage = async (orderId, currentStatus, itemId = null) => {
+  // Move either a single clicked item or all items currently in `currentStage`
+  const moveOrderStage = async (orderId, currentStage, itemId = null, itemIndex = null) => {
     const order = kitchenOrders.find(o => o._id === orderId);
     if (!order) return;
 
-    let updatedItems = [...order.items];
-    if (itemId) {
-      // Update individual item
-      updatedItems = updatedItems.map(item => {
-        if (item._id === itemId) {
-          const stages = ['To Cook', 'Preparing', 'Completed'];
-          const nextStage = stages[stages.indexOf(item.kitchenStatus) + 1] || 'Completed';
-          return { ...item, kitchenStatus: nextStage };
-        }
-        return item;
-      });
-    } else {
-      // Update whole order
-      const stages = ['To Cook', 'Preparing', 'Completed'];
-      const nextStage = stages[stages.indexOf(currentStatus) + 1] || 'Completed';
-      updatedItems = updatedItems.map(item => ({ ...item, kitchenStatus: nextStage }));
+    const stages = ['To Cook', 'Preparing', 'Completed'];
+    const updatedItems = order.items.map((item, idx) => {
+      const status = item.kitchenStatus || 'To Cook';
+      const isTargetItem = itemId !== null
+        ? (item._id ? item._id === itemId : idx === itemIndex)
+        : status === currentStage;
+
+      if (!isTargetItem) return item;
+      const currentIdx = stages.indexOf(status);
+      const nextStage = currentIdx >= 0 && currentIdx < stages.length - 1
+        ? stages[currentIdx + 1]
+        : 'Completed';
+      return { ...item, kitchenStatus: nextStage };
+    });
+
+    const isOrderComplete = updatedItems.every(i => i.kitchenStatus === 'Completed');
+    const updateData = { items: updatedItems };
+    if (isOrderComplete) {
+      updateData.status = 'Completed';
     }
 
+    // Optimistic UI update so clicked item moves immediately between columns
+    setKitchenOrders(prev =>
+      prev.map(o => (o._id === orderId ? { ...o, ...updateData } : o))
+    );
+
     try {
-      const isOrderComplete = updatedItems.every(i => i.kitchenStatus === 'Completed');
-      const updateData = { items: updatedItems };
-      if (isOrderComplete) {
-        updateData.status = 'Completed';
-      }
       await updateOrderStatus(orderId, updateData);
     } catch {
       console.error('Failed to update kitchen status');
+      fetchOrders();
     }
   };
 
-  const getStageOrders = (stage) => kitchenOrders.filter(o => {
-    if (filterType !== 'All' && o.type !== filterType) return false;
-    // An order is in a stage if its items are largely in that stage
-    // For simplicity, we'll use the status of the first item
-    return o.items[0]?.kitchenStatus === stage;
-  });
+  // Remove a ticket from the Completed column when staff clicks "Done"
+  const handleDismissCompleted = async (order) => {
+    const completedKeys = [];
+    const updatedItems = order.items.map((item, idx) => {
+      if ((item.kitchenStatus || 'To Cook') === 'Completed') {
+        completedKeys.push(`${order._id}:${item._id || idx}`);
+        return { ...item, kitchenDismissed: true };
+      }
+      return item;
+    });
+
+    const allItemsCompletedAndDismissed = updatedItems.every(
+      item => (item.kitchenStatus || 'To Cook') === 'Completed' || item.kitchenDismissed
+    );
+
+    if (completedKeys.length > 0) {
+      setDismissedItemKeys(prev => [...new Set([...prev, ...completedKeys])]);
+    }
+    if (allItemsCompletedAndDismissed) {
+      setDismissedOrderIds(prev => (prev.includes(order._id) ? prev : [...prev, order._id]));
+    }
+
+    const updateData = {
+      items: updatedItems,
+      ...(allItemsCompletedAndDismissed ? { kitchenDismissed: true } : {}),
+    };
+
+    setKitchenOrders(prev =>
+      prev.map(o => (o._id === order._id ? { ...o, ...updateData } : o))
+    );
+
+    try {
+      await updateOrderStatus(order._id, updateData);
+    } catch {
+      console.error('Failed to dismiss completed kitchen order');
+    }
+  };
+
+  // Split orders per stage by item status so clicking one item transfers only that item
+  const getStageTickets = (stage) => {
+    return kitchenOrders
+      .filter((o) => {
+        if (filterType !== 'All' && o.type !== filterType) return false;
+        if (o.kitchenDismissed || dismissedOrderIds.includes(o._id)) return false;
+        return true;
+      })
+      .map((o) => {
+        const stageItems = (o.items || [])
+          .map((item, idx) => ({ item, idx }))
+          .filter(({ item, idx }) => {
+            const status = item.kitchenStatus || 'To Cook';
+            if (status !== stage) return false;
+            if (stage === 'Completed') {
+              const itemKey = `${o._id}:${item._id || idx}`;
+              if (item.kitchenDismissed || dismissedItemKeys.includes(itemKey)) return false;
+            }
+            return true;
+          });
+        return { order: o, stageItems };
+      })
+      .filter(({ stageItems }) => stageItems.length > 0);
+  };
 
   const formatElapsedTime = (createdAt) => {
     const elapsedMs = now - new Date(createdAt);
@@ -171,7 +253,7 @@ const KitchenDisplay = () => {
 
   return (
     <div className="h-screen bg-secondary-dark flex flex-col text-slate-100 overflow-hidden font-sans">
-      {/* Redesigned Navbar */}
+      {/* Navbar */}
       <header className="px-3 sm:px-6 py-3 sm:py-4 bg-[#241A14] border-b border-secondary-light/30 shadow-2xl relative z-10">
         <div className="flex items-center justify-between mb-3 sm:mb-0">
           <div className="flex items-center space-x-2 sm:space-x-4">
@@ -255,9 +337,11 @@ const KitchenDisplay = () => {
 
       {/* Main Board */}
       <div className="flex-1 overflow-x-auto overflow-y-auto sm:overflow-y-hidden flex flex-col sm:flex-row p-3 sm:p-6 gap-4 sm:gap-5 scrollbar-dark">
-        {['To Cook', 'Preparing', 'Completed'].map((stage, idx) => (
+        {['To Cook', 'Preparing', 'Completed'].map((stage, idx) => {
+          const tickets = getStageTickets(stage);
+          return (
           <div key={stage} className="sm:flex-1 min-w-0 sm:min-w-[280px] lg:min-w-0 bg-slate-800/40 rounded-2xl sm:rounded-[2.5rem] border border-slate-700/50 p-4 sm:p-6 flex flex-col shadow-inner">
-            <div className="flex items-center justify-between mb-8 px-2">
+            <div className="flex items-center justify-between mb-6 px-2">
                <div className="flex items-center space-x-3">
                   <span className={`w-3 h-3 rounded-full ${
                     idx === 0 ? 'bg-rose-500' : idx === 1 ? 'bg-amber-500' : 'bg-emerald-500'
@@ -265,16 +349,17 @@ const KitchenDisplay = () => {
                   <h3 className="text-xl font-black uppercase tracking-wider">{stage}</h3>
                </div>
                <span className="bg-slate-900 px-4 py-1.5 rounded-full text-[10px] font-black border border-slate-700 tracking-widest text-slate-300">
-                 {getStageOrders(stage).length} TICKETS
+                 {tickets.length} TICKETS
                </span>
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-5 pr-2 custom-scrollbar">
-              {getStageOrders(stage).map(order => {
+              {tickets.map(({ order, stageItems }) => {
                 const time = formatElapsedTime(order.createdAt);
+                const completedCount = order.items.filter(i => i.kitchenStatus === 'Completed').length;
                 
                 return (
-                <div key={order._id} className={`bg-slate-800 p-6 rounded-3xl border shadow-xl animate-slide-up relative overflow-hidden group transition-all ${
+                <div key={`${stage}-${order._id}`} className={`bg-slate-800 p-6 rounded-3xl border shadow-xl animate-slide-up relative overflow-hidden group transition-all ${
                   time.isDelayed && stage !== 'Completed' ? 'border-rose-500/50 shadow-rose-500/10' : 'border-slate-700'
                 }`}>
                   {/* Progress Line */}
@@ -282,9 +367,9 @@ const KitchenDisplay = () => {
                     idx === 0 ? 'bg-rose-500' : idx === 1 ? 'bg-amber-500' : 'bg-emerald-500'
                   }`}></div>
 
-                  <div className="flex justify-between items-start mb-5">
-                     <div>
-                        <div className="flex items-center space-x-3 mb-1">
+                  <div className="flex justify-between items-start mb-5 gap-2">
+                     <div className="min-w-0">
+                        <div className="flex items-center space-x-3 mb-1 flex-wrap gap-y-1">
                           <p className="text-2xl font-black text-white leading-none">#{order.orderNumber}</p>
                           <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest ${
                             order.type === 'Self-order' ? 'bg-indigo-500/20 text-indigo-300' : 'bg-slate-700 text-slate-300'
@@ -296,75 +381,104 @@ const KitchenDisplay = () => {
                           Table {order.tableId?.number || 'N/A'}
                         </p>
                      </div>
-                     <button 
-                       onClick={() => moveOrderStage(order._id, stage)}
-                       className="p-3 bg-primary/10 text-primary rounded-2xl hover:bg-primary hover:text-white transition-all border border-primary/20 group-hover:scale-105"
-                     >
-                       <ArrowRight className="w-5 h-5" />
-                     </button>
+                     {stage === 'Completed' ? (
+                       <button
+                         onClick={() => handleDismissCompleted(order)}
+                         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/20 active:scale-95 flex-shrink-0"
+                         title="Remove order from Completed list"
+                       >
+                         <Check className="w-4 h-4" />
+                         <span>Done</span>
+                       </button>
+                     ) : (
+                       <button 
+                         onClick={() => moveOrderStage(order._id, stage)}
+                         className="p-3 bg-primary/10 text-primary rounded-2xl hover:bg-primary hover:text-white transition-all border border-primary/20 group-hover:scale-105 flex-shrink-0"
+                         title={`Move all ${stage} items to ${stage === 'To Cook' ? 'Preparing' : 'Completed'}`}
+                       >
+                         <ArrowRight className="w-5 h-5" />
+                       </button>
+                     )}
                   </div>
 
                   {/* Order Progress Visualization */}
-                  <div className="mb-6">
+                  <div className="mb-5">
                     <div className="flex justify-between mb-2">
                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Order Progress</span>
                        <span className="text-[10px] font-bold text-white tracking-widest">
-                         {order.items.filter(i => i.kitchenStatus === 'Completed').length}/{order.items.length}
+                         {completedCount}/{order.items.length}
                        </span>
                     </div>
                     <div className="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden flex border border-slate-700/50">
                        <div 
-                         className={`h-full transition-all duration-1000 ${
+                         className={`h-full transition-all duration-700 ${
                            idx === 0 ? 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.5)]' : 
                            idx === 1 ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]' : 
                            'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]'
                          }`}
-                         style={{ width: `${(order.items.filter(i => i.kitchenStatus === 'Completed').length / order.items.length) * 100}%` }}
+                         style={{ width: `${order.items.length ? (completedCount / order.items.length) * 100 : 0}%` }}
                        ></div>
                     </div>
                   </div>
 
-                  {/* Items List */}
+                  {/* Items in this stage */}
                   <div className="space-y-2">
-                     {order.items.map((item, i) => (
-                       <div 
-                         key={i} 
-                         onClick={() => moveOrderStage(order._id, null, item._id)}
-                         className={`flex items-start justify-between p-3.5 rounded-2xl cursor-pointer transition-all border ${
-                            item.kitchenStatus === 'Completed' 
-                            ? 'bg-slate-900/50 border-transparent opacity-50 grayscale' 
-                            : 'bg-white/5 border-white/10 hover:border-white/20 hover:bg-white/10'
+                     {stageItems.map(({ item, idx: itemIdx }) => {
+                       const isCompletedStage = stage === 'Completed';
+                       return (
+                       <button
+                         type="button"
+                         key={item._id || itemIdx}
+                         disabled={isCompletedStage}
+                         onClick={() => !isCompletedStage && moveOrderStage(order._id, stage, item._id || null, itemIdx)}
+                         className={`w-full text-left flex items-center justify-between p-3.5 rounded-2xl transition-all border ${
+                            isCompletedStage
+                            ? 'bg-emerald-500/10 border-emerald-500/20 cursor-default'
+                            : 'bg-white/5 border-white/10 hover:border-primary/50 hover:bg-white/10 cursor-pointer active:scale-[0.99]'
                          }`}
+                         title={isCompletedStage ? 'Item ready' : `Click to move to ${stage === 'To Cook' ? 'Preparing' : 'Completed'}`}
                        >
-                          <div className="flex items-center space-x-4">
-                             <span className="w-10 h-10 bg-slate-900 rounded-xl flex items-center justify-center font-black text-lg text-primary shadow-inner border border-slate-700/50">
+                          <div className="flex items-center space-x-4 min-w-0">
+                             <span className="w-10 h-10 bg-slate-900 rounded-xl flex items-center justify-center font-black text-lg text-primary shadow-inner border border-slate-700/50 flex-shrink-0">
                                 {item.quantity}
                              </span>
-                             <div>
-                                <p className={`font-bold text-sm ${item.kitchenStatus === 'Completed' ? 'line-through text-slate-500' : 'text-slate-100'}`}>
+                             <div className="min-w-0">
+                                <p className={`font-bold text-sm truncate ${isCompletedStage ? 'text-emerald-200' : 'text-slate-100'}`}>
                                   {item.name}
                                 </p>
                                 {item.variant && <p className="text-[10px] font-black text-primary uppercase tracking-widest mt-0.5">{item.variant}</p>}
                              </div>
                           </div>
-                          {item.kitchenStatus === 'Completed' && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
-                       </div>
-                     ))}
+                          {isCompletedStage ? (
+                            <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                          ) : (
+                            <ArrowRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                          )}
+                       </button>
+                       );
+                     })}
                   </div>
 
-                  {/* Redesigned Footer with Live SLA Tracker */}
+                  {/* Footer with Live SLA Tracker or Done Action */}
                   <div className="mt-6 pt-5 border-t border-slate-700 flex justify-between items-center bg-slate-900/50 -mx-6 -mb-6 px-6 pb-6 rounded-b-3xl">
-                     <div className={`flex items-center space-x-2 px-3 py-1.5 rounded-lg border ${
-                       stage === 'Completed' ? 'bg-slate-800 border-slate-700 text-slate-400' :
-                       time.isDelayed ? 'bg-rose-500/10 border-rose-500/20 text-rose-400' : 
-                       time.isWarning ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' : 
-                       'bg-slate-800 border-slate-700 text-slate-300'
-                     }`}>
-                        {stage === 'Completed' ? <Check className="w-4 h-4" /> : 
-                         time.isDelayed ? <AlertCircle className="w-4 h-4 animate-pulse" /> : 
-                         <Timer className="w-4 h-4" />}
-                        <span className="text-xs font-black tracking-widest">{stage === 'Completed' ? 'DONE' : time.text}</span>
-                     </div>
+                     {stage === 'Completed' ? (
+                       <button
+                         onClick={() => handleDismissCompleted(order)}
+                         className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500 hover:text-white transition-all active:scale-95"
+                       >
+                          <Check className="w-4 h-4" />
+                          <span className="text-xs font-black tracking-widest uppercase">Done</span>
+                       </button>
+                     ) : (
+                       <div className={`flex items-center space-x-2 px-3 py-1.5 rounded-lg border ${
+                         time.isDelayed ? 'bg-rose-500/10 border-rose-500/20 text-rose-400' : 
+                         time.isWarning ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' : 
+                         'bg-slate-800 border-slate-700 text-slate-300'
+                       }`}>
+                          {time.isDelayed ? <AlertCircle className="w-4 h-4 animate-pulse" /> : <Timer className="w-4 h-4" />}
+                          <span className="text-xs font-black tracking-widest">{time.text}</span>
+                       </div>
+                     )}
                      <div className="flex items-center space-x-2 text-slate-500">
                         <Clock className="w-4 h-4" />
                         <span className="text-xs font-bold">{new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
@@ -373,7 +487,7 @@ const KitchenDisplay = () => {
                 </div>
               )})}
               
-              {getStageOrders(stage).length === 0 && (
+              {tickets.length === 0 && (
                 <div className="h-48 flex flex-col items-center justify-center text-slate-700 border-2 border-dashed border-slate-700/50 rounded-[2rem] bg-slate-800/20">
                    <Monitor className="w-12 h-12 mb-3 opacity-20" />
                    <p className="font-black text-xs uppercase tracking-widest opacity-40">No Tickets</p>
@@ -381,7 +495,8 @@ const KitchenDisplay = () => {
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
