@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import useAppStore from '../../store/useAppStore';
-import { Plus, X, Table as TableIcon, Layers } from 'lucide-react';
+import { Plus, X, Table as TableIcon, Layers, Loader2 } from 'lucide-react';
 
 const Tables = () => {
   const { tables, floors, fetchTables, fetchFloors, createTable, updateTable } = useAppStore();
+  const [loading, setLoading] = useState(() => tables.length === 0);
   const [showModal, setShowModal] = useState(false);
   const [editingTable, setEditingTable] = useState(null);
   
@@ -16,8 +17,11 @@ const Tables = () => {
   });
 
   useEffect(() => {
-    fetchTables();
-    fetchFloors();
+    let active = true;
+    Promise.all([fetchTables(), fetchFloors()]).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, [fetchTables, fetchFloors]);
 
   const handleSubmit = async (e) => {
@@ -52,7 +56,9 @@ const Tables = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {tables.map((table) => (
+        {[...tables]
+          .sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }))
+          .map((table) => (
           <div key={table._id} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-4">
               <div className={`p-3 rounded-xl ${table.isActive ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-50 text-slate-400'}`}>
@@ -77,7 +83,11 @@ const Tables = () => {
             </div>
           </div>
         ))}
-        {tables.length === 0 && (
+        {loading && tables.length === 0 ? (
+          <div className="col-span-full py-12 flex justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+        ) : tables.length === 0 && (
           <div className="col-span-full py-12 flex flex-col items-center justify-center text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl">
             <TableIcon className="w-10 h-10 mb-2 opacity-20" />
             <p>No tables configured yet.</p>

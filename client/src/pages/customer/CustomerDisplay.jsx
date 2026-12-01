@@ -69,13 +69,13 @@ const CustomerDisplay = () => {
                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Today's Special</p>
                <h3 className="text-lg lg:text-xl font-bold">Mocha Caramel Swirl</h3>
             </div>
-            <span className="text-xl lg:text-2xl font-black text-primary-light">₹4.50</span>
+            <span className="text-xl lg:text-2xl font-black text-primary-light">₹240.00</span>
          </div>
       </div>
 
       {/* Order Side (Right/Bottom) */}
       <div className="flex-1 lg:w-1/2 flex flex-col bg-slate-50 border-t lg:border-t-0 lg:border-l border-slate-200 shadow-2xl min-h-0">
-        <div className="p-6 sm:p-8 lg:p-12 pb-4 lg:pb-6 flex items-center justify-between border-b border-slate-200 bg-white">
+        <div className="p-5 sm:p-6 lg:p-8 pb-4 lg:pb-5 flex items-center justify-between border-b border-slate-200 bg-white">
            <div>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 mb-1">Current Order</h2>
               <p className="text-slate-400 font-bold uppercase tracking-widest text-xs sm:text-sm">
@@ -90,30 +90,30 @@ const CustomerDisplay = () => {
            )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-12 space-y-3 sm:space-y-4 lg:space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-3 sm:space-y-4">
            {activeOrder?.items.map((item, i) => (
-             <div key={i} className="flex items-center justify-between p-4 sm:p-5 lg:p-6 bg-white rounded-2xl lg:rounded-3xl border border-slate-100 shadow-sm animate-slide-up">
-                <div className="flex items-center space-x-3 sm:space-x-4 lg:space-x-6">
-                   <div className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 bg-slate-50 rounded-xl lg:rounded-2xl flex items-center justify-center font-black text-lg sm:text-xl lg:text-2xl text-slate-400">
+             <div key={i} className="flex items-center justify-between p-4 sm:p-5 bg-white rounded-2xl border border-slate-100 shadow-sm animate-slide-up">
+                <div className="flex items-center space-x-3 sm:space-x-4">
+                   <div className="w-10 h-10 sm:w-12 sm:h-12 bg-slate-50 rounded-xl flex items-center justify-center font-black text-lg sm:text-xl text-slate-400">
                       {item.quantity}
                    </div>
                    <div>
-                      <h4 className="text-base sm:text-lg lg:text-xl font-bold text-slate-800">{item.name}</h4>
+                      <h4 className="text-base sm:text-lg font-bold text-slate-800">{item.name}</h4>
                       {item.variant && <p className="text-xs font-black text-primary uppercase tracking-wider">{item.variant}</p>}
                    </div>
                 </div>
-                <span className="text-lg sm:text-xl lg:text-2xl font-black text-slate-900">₹{(item.price * item.quantity).toFixed(2)}</span>
+                <span className="text-lg sm:text-xl font-black text-slate-900">₹{(item.price * item.quantity).toFixed(2)}</span>
              </div>
            ))}
            {!activeOrder && (
-              <div className="h-full flex flex-col items-center justify-center text-slate-300 py-12 lg:py-24">
-                 <ShoppingBag className="w-20 h-20 lg:w-32 lg:h-32 mb-4 lg:mb-6 opacity-5" />
-                 <p className="text-lg lg:text-2xl font-bold italic opacity-20">Ordering in progress...</p>
+              <div className="h-full flex flex-col items-center justify-center text-slate-300 py-10 lg:py-16">
+                 <ShoppingBag className="w-20 h-20 lg:w-28 lg:h-28 mb-4 opacity-10" />
+                 <p className="text-lg lg:text-2xl font-bold italic opacity-30">Ordering in progress...</p>
               </div>
            )}
         </div>
 
-        <div className="p-4 sm:p-6 lg:p-12 border-t border-slate-200 bg-white">
+        <div className="p-5 sm:p-6 lg:p-8 border-t border-slate-200 bg-white">
            <div className="flex justify-between items-end">
               <div>
                  <p className="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-widest mb-1 sm:mb-2">Total Amount Due</p>

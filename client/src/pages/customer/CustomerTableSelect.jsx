@@ -70,7 +70,9 @@ const CustomerTableSelect = () => {
           ) : (
             <>
               {floors.map(floor => {
-                const floorTables = tables.filter(t => t.floorId?._id === floor._id || t.floorId === floor._id);
+                const floorTables = tables
+                  .filter(t => t.floorId?._id === floor._id || t.floorId === floor._id)
+                  .sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
                 if (!floorTables.length) return null;
                 return (
                   <div key={floor._id} className="mb-8">

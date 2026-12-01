@@ -340,7 +340,7 @@ const Inventory = () => {
             <input
               type="text"
               placeholder="Search inventory..."
-              className="input-field pl-10"
+              className="input-field !pl-10"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -623,7 +623,7 @@ const Inventory = () => {
                     <div className="relative">
                       <PackageCheck className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" />
                       <select
-                        className="input-field pl-10 appearance-none"
+                        className="input-field !pl-10 appearance-none"
                         value={formData.productId}
                         onChange={(e) => handleProductLink(e.target.value)}
                         disabled={Boolean(editingItem?.productId)}

@@ -56,7 +56,7 @@ const FloorView = () => {
           <div className="sm:hidden">
             <div className={`w-3 h-3 rounded-full ${activeSession ? 'bg-emerald-500' : 'bg-slate-500'}`} title={activeSession ? 'Session Active' : 'No Session'} />
           </div>
-          {user?.role === 'admin' && (
+          {(user?.role === 'admin' || user?.role === 'master_admin') && (
             <button 
               onClick={() => navigate('/backend')}
               className="p-2 sm:px-4 sm:py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-bold transition-all flex items-center gap-2"
@@ -93,7 +93,10 @@ const FloorView = () => {
             </h2>
             
             <div className="flex flex-wrap gap-4 sm:gap-6 lg:gap-8 items-center justify-center lg:justify-start lg:pl-10">
-              {tables.filter(t => t.floorId?._id === floor._id || t.floorId === floor._id).map((table) => (
+              {tables
+                .filter(t => t.floorId?._id === floor._id || t.floorId === floor._id)
+                .sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }))
+                .map((table) => (
                 <button
                   key={table._id}
                   onClick={() => handleTableClick(table)}

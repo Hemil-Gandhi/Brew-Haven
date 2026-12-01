@@ -157,43 +157,45 @@ const Reports = () => {
               )}
               {filteredOrders.map((order) => (
                 <tr key={order._id} className="hover:bg-slate-50/50">
-                  <td className="px-6 py-4 text-sm font-bold text-slate-800">{order.orderNumber}</td>
-                  <td className="px-6 py-4 text-sm text-slate-500 underline decoration-slate-200 underline-offset-4">
+                  <td className="px-6 py-4 text-sm font-bold text-slate-800 whitespace-nowrap">{order.orderNumber}</td>
+                  <td className="px-6 py-4 text-sm text-slate-500 underline decoration-slate-200 underline-offset-4 whitespace-nowrap">
                     {new Date(order.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="px-6 py-4 text-sm text-slate-600 font-medium">Table {order.tableId?.number || 'N/A'}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2 py-1 rounded text-[10px] font-bold ${
+                  <td className="px-6 py-4 text-sm text-slate-600 font-medium whitespace-nowrap">Table {order.tableId?.number || 'N/A'}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`px-2.5 py-1 rounded text-[10px] font-bold whitespace-nowrap ${
                       order.type === 'Self-order' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'
                     }`}>
                       {order.type || 'Dine-in'}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2 py-1 rounded text-[10px] font-bold ${
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`px-2.5 py-1 rounded text-[10px] font-bold whitespace-nowrap ${
                       order.paymentStatus === 'Paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
                     }`}>
                       {order.paymentStatus}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm font-bold text-slate-800 text-right">₹{order.totalAmount.toFixed(2)}</td>
-                  <td className="px-6 py-4 text-center">
-                    <button
-                      onClick={() => setReceiptOrder(order)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-xs font-bold transition-all active:scale-95"
-                      title="View Receipt"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Receipt
-                    </button>
-                    <button
-                      onClick={() => navigate(`/bill/${order._id}`)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition-all active:scale-95"
-                      title="Generate / View Bill"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      Bill
-                    </button>
+                  <td className="px-6 py-4 text-sm font-bold text-slate-800 text-right whitespace-nowrap">₹{order.totalAmount.toFixed(2)}</td>
+                  <td className="px-6 py-4 text-center whitespace-nowrap">
+                    <div className="inline-flex items-center justify-center gap-2">
+                      <button
+                        onClick={() => setReceiptOrder(order)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-xs font-bold transition-all active:scale-95"
+                        title="View Receipt"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Receipt
+                      </button>
+                      <button
+                        onClick={() => navigate(`/bill/${order._id}`)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition-all active:scale-95"
+                        title="Generate / View Bill"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        Bill
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

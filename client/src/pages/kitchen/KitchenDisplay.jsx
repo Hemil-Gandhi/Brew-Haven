@@ -165,9 +165,9 @@ const KitchenDisplay = () => {
       </header>
 
       {/* Main Board */}
-      <div className="flex-1 overflow-x-auto overflow-y-auto sm:overflow-y-hidden flex flex-col sm:flex-row p-3 sm:p-6 gap-4 sm:gap-6 scrollbar-dark">
+      <div className="flex-1 overflow-x-auto overflow-y-auto sm:overflow-y-hidden flex flex-col sm:flex-row p-3 sm:p-6 gap-4 sm:gap-5 scrollbar-dark">
         {['To Cook', 'Preparing', 'Completed'].map((stage, idx) => (
-          <div key={stage} className="sm:flex-1 min-w-0 sm:min-w-[320px] lg:min-w-[400px] bg-slate-800/40 rounded-2xl sm:rounded-[2.5rem] border border-slate-700/50 p-4 sm:p-6 flex flex-col shadow-inner">
+          <div key={stage} className="sm:flex-1 min-w-0 sm:min-w-[280px] lg:min-w-0 bg-slate-800/40 rounded-2xl sm:rounded-[2.5rem] border border-slate-700/50 p-4 sm:p-6 flex flex-col shadow-inner">
             <div className="flex items-center justify-between mb-8 px-2">
                <div className="flex items-center space-x-3">
                   <span className={`w-3 h-3 rounded-full ${

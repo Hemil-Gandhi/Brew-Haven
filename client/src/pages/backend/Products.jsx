@@ -111,7 +111,7 @@ const Products = () => {
           <input
             type="text"
             placeholder="Search products..."
-            className="input-field pl-10"
+            className="input-field !pl-10"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />

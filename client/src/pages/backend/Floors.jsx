@@ -1,14 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import useAppStore from '../../store/useAppStore';
-import { Plus, X, Layers, Save } from 'lucide-react';
+import { Plus, X, Layers, Loader2 } from 'lucide-react';
 
 const Floors = () => {
   const { floors, fetchFloors, createFloor } = useAppStore();
+  const [loading, setLoading] = useState(() => floors.length === 0);
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
 
   useEffect(() => {
-    fetchFloors();
+    let active = true;
+    fetchFloors().finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, [fetchFloors]);
 
   const handleSubmit = async (e) => {
@@ -43,7 +48,11 @@ const Floors = () => {
             </div>
           </div>
         ))}
-        {floors.length === 0 && (
+        {loading && floors.length === 0 ? (
+          <div className="col-span-full py-12 flex justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+        ) : floors.length === 0 && (
           <div className="col-span-full py-12 flex flex-col items-center justify-center text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl">
             <Layers className="w-10 h-10 mb-2 opacity-20" />
             <p>No floors created yet.</p>
