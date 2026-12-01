@@ -71,8 +71,9 @@ const useAppStore = create((set, get) => ({
     const { data } = await axios.get(`${API_URL}/auth/users`, {
       headers: { Authorization: `Bearer ${token}` }
     });
-    set({ allUsers: data });
-    return data;
+    const users = Array.isArray(data) ? data : [];
+    set({ allUsers: users });
+    return users;
   },
   approveAdmin: async (id) => {
     const token = get().token;
